@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>InfinityA3PAY Scanner</title>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <!-- QR Scanner -->
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    body {
+      background-color: #0a0a0a;
+      color: #b100ff;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #reader {
+      width: 320px;
+      margin: 20px auto;
+      border: 2px solid #b100ff;
+      border-radius: 10px;
+    }
+
+    input, button {
+      padding: 10px;
+      margin: 8px;
+      border-radius: 6px;
+      border: none;
+      font-size: 16px;
+    }
+
+    button {
+      background-color: #b100ff;
+      color: #0a0a0a;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .status {
+      font-size: 20px;
+      margin-top: 20px;
+      font-weight: bold;
+    }
+
+    .valid { color: #00ff88; }
+    .invalid { color: #ff4444; }
+  </style>
+</head>
+
+<body>
+
+<h1>InfinityA3PAY Scanner</h1>
+<p>Tap start, scan QR, enter confirmation code</p>
+
+<button onclick="startScanner()">Start Scanner</button>
+
+<div id="reader"></div>
+
+<div id="codeSection" style="display:none;">
+  <input id="confirmCode" placeholder="Confirmation Code">
+  <br>
+  <button onclick="verifyCode()">Verify Ticket</button>
+</div>
+
+<div id="result" class="status"></div>
+
+<script>
+  // 🔥 REPLACE WITH YOUR FIREBASE CONFIG
+  const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT.firebaseapp.com",
+    projectId: "YOUR_PROJECT",
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  let html5Qr;
+  let ticketID = null;
+
+  function startScanner() {
+    html5Qr = new Html5Qrcode("reader");
+    html5Qr.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: 250 },
+      text => {
+        html5Qr.stop();
+        ticketID = text;
+        document.getElementById("codeSection").style.display = "block";
+      }
+    );
+  }
+
+  function verifyCode() {
+    const code = document.getElementById("confirmCode").value.trim();
+    if (!code) return alert("Enter confirmation code");
+
+    db.collection("tickets").doc(ticketID).get().then(doc => {
+      if (!doc.exists) return fail("INVALID");
+
+      const data = doc.data();
+      if (data.status === "used") return fail("ALREADY USED");
+      if (data.confirmationCode !== code) return fail("WRONG CODE");
+
+      document.getElementById("result").innerHTML = "✅ ACCESS GRANTED";
+      document.getElementById("result").className = "status valid";
+
+      doc.ref.update({ status: "used" });
+    });
+  }
+
+  function fail(msg) {
+    document.getElementById("result").innerHTML = "❌ " + msg;
+    document.getElementById("result").className = "status invalid";
+  }
+</script>
+
+</body>
+</html>
