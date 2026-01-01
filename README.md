@@ -1,0 +1,1 @@
+# infinitya3pay-scanner
